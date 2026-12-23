@@ -105,7 +105,7 @@ function select(side) {
 /** The line under the screen size: whether a gamepad is there, and what its buttons do now. */
 function showPad() {
   el('pad-state').textContent = padShown === 'standard'
-    ? (menu.open ? 'Menu: D-pad · A press · Back' : 'Start: menu · RB/RT: ratio')
+    ? (menu.open ? 'Menu: D-pad · A press · Back' : 'Start: menu · LB/RB: ratio')
     : padShown === 'other' ? 'Gamepad: unknown layout' : 'Gamepad: press a button';
 }
 

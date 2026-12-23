@@ -103,8 +103,8 @@ export const swept = (from, to) => ((to - from + 540) % 360) - 180;
 /** Screen angle of a stick (clockwise positive, like the knobs), or null near the middle. */
 export const stickAngle = (x = 0, y = 0) => (Math.hypot(x, y) >= STICK.ring ? (Math.atan2(y, x) * 180) / Math.PI : null);
 
-// Standard-mapping button numbers. RB and RT change the circle ratio; Start and Back open and leave the menu.
-export const PAD = { a: 0, b: 1, faster: 5, finer: 7, back: 8, start: 9 };
+// Standard-mapping button numbers. LB and RB change the circle ratio; Start and Back open and leave the menu.
+export const PAD = { a: 0, b: 1, faster: 4, finer: 5, back: 8, start: 9 };
 const DPAD = { up: 12, down: 13, left: 14, right: 15 };
 // A held direction repeats, and after `fastAfter` repeats says so, for long sliders.
 export const REPEAT = { delayMs: 400, everyMs: 90, fastAfter: 8, tilt: 0.7 };
@@ -160,7 +160,7 @@ export function createPadReader() {
       last = [null, null];
       return idle;
     }
-    const down = (i) => Boolean(pad.buttons[i]?.pressed || pad.buttons[i]?.value > 0.5); // RT is analog
+    const down = (i) => Boolean(pad.buttons[i]?.pressed);
     const fresh = index !== pad.index;
     index = pad.index;
     const pressed = {};

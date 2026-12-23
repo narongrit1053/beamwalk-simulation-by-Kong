@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {
-  INITIAL_MODE, pairFor, pickModelKnob, toggleAxis, toggleGroup, createWheel, createPadReader, nextBox, PAD, REPEAT, STICK,
+  INITIAL_MODE, pairFor, pickModelKnob, toggleAxis, toggleGroup, createWheel, createPadReader, nextBox, REPEAT, STICK,
 } from '../src/input/mapping.js';
 import { createSim, matchOptics, DEFAULT_OPTICS, KNOBS } from '../src/sim/optics.js';
 import { goodZones } from '../src/ui/hud.js';
@@ -164,15 +164,15 @@ test('aiming zones follow the laser wavelength', () => {
   assert.ok(Math.abs(blue.angleMrad - (red.angleMrad * 450) / 633) < 1e-9);
 });
 
-test('RB, RT, Start and Back report one press each; RT also as an analog value', () => {
+test('LB, RB, Start and Back report one press each; the triggers do nothing', () => {
   const read = createPadReader();
   read(pad());
-  const frame = read(pad({ down: [PAD.faster, PAD.start, PAD.back] }));
-  assert.ok(frame.faster && frame.start && frame.back && !frame.finer);
-  assert.equal(read(pad({ down: [PAD.faster] })).faster, false, 'still held');
-  const analog = pad();
-  analog.buttons[PAD.finer] = { pressed: false, value: 0.8 };
-  assert.equal(read(analog).finer, true);
+  const frame = read(pad({ down: [4, 8, 9] }));
+  assert.ok(frame.faster && frame.start && frame.back && !frame.finer, 'LB is button 4');
+  assert.equal(read(pad({ down: [4] })).faster, false, 'still held');
+  assert.equal(read(pad({ down: [5] })).finer, true, 'RB is button 5');
+  const triggers = read(pad({ down: [6, 7] }));
+  assert.ok(!triggers.faster && !triggers.finer);
 });
 
 test('menu directions: D-pad or left stick, repeating while held, faster after a while', () => {

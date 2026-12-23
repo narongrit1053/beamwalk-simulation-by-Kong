@@ -55,7 +55,7 @@ to the standard pairs.
 | Input | Turn | Switch |
 |---|---|---|
 | Mouse | Click a knob, then scroll: up = clockwise, 5° a notch, Shift = 1°. Dragging in a circle around the knob also works. Esc or a click on empty space releases it; the wheel then zooms the camera. | A and B buttons on screen |
-| Gamepad (standard layout) | Circle the left and right sticks to turn the left and right knobs, together if you like: clockwise turns clockwise. Just pushing a stick does nothing. RB / RT = less or more circles per turn. | A = horizontal/vertical, B = mirrors/collimator, Start = menu |
+| Gamepad (standard layout) | Circle the left and right sticks to turn the left and right knobs, together if you like: clockwise turns clockwise. Just pushing a stick does nothing. LB / RB = circle ratio toward 1:1 (faster) or 1:5 (finer). | A = horizontal/vertical, B = mirrors/collimator, Start = menu |
 | Keyboard | Tab to a knob, arrow keys (Shift = 1°), Page Up/Down = 45° | A and B keys |
 | Touch | Drag in a circle around a knob | Tap A or B |
 
