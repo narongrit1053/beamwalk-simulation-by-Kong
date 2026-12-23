@@ -212,10 +212,13 @@ button:active { scale: .94; }
 .gear { display: flex; align-items: center; justify-content: center; gap: 4px; margin-top: -4px; pointer-events: auto; color: var(--faint); font-size: 10px; white-space: nowrap; }
 .gear label { position: relative; cursor: pointer; }
 .gear input { position: absolute; opacity: 0; }
-.gear input + span { display: block; min-width: 38px; padding: 4px 6px; text-align: center; border: 1px solid var(--line); background: rgb(0 0 0 / .55); }
+.gear input + span { display: block; min-width: 46px; padding: 6px 8px; text-align: center; border: 1px solid var(--line); background: rgb(0 0 0 / .55); }
 .gear input:checked + span { color: #000; background: var(--accent); border-color: var(--accent); text-shadow: none; }
 .gear input:focus-visible + span { outline: 1px solid #fff; outline-offset: 2px; }
 #gear-note { margin-left: 4px; }
+
+/* Gamepad menu: show where the D-pad is. */
+.pad-menu :is(button, input[type='range'], input[type='number']):focus, .pad-menu input[type='radio']:focus + span { outline: 2px solid var(--accent); outline-offset: 3px; }
 
 .credit { position: absolute; left: var(--ui); bottom: var(--ui); color: var(--faint); }
 .credit button { padding: 0 2px; color: var(--accent); text-decoration: underline; text-underline-offset: 3px; font-family: inherit; }
@@ -304,6 +307,7 @@ button:active { scale: .94; }
   .gear { position: fixed; left: 50%; bottom: calc(var(--dial) + 194px); translate: -50% 0; width: 140px; flex-wrap: wrap; margin: 0; }
   .gear > span { width: 100%; margin: 0; text-align: center; }
   .gear > span[aria-hidden] { display: none; } /* the note says what the buttons do */
+  .gear input + span { min-width: 40px; padding-inline: 4px; }
   .scope { position: fixed; bottom: calc(var(--dial) + 156px); width: 100px; }
   .scope svg { width: 84px; margin-inline: auto; }
   .scope figcaption { font-size: 9px; }

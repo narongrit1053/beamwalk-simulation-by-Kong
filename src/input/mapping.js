@@ -95,6 +95,7 @@ export function createWheel() {
 
 // A stick turns a knob by being circled: it counts once pushed out to the ring.
 export const STICK = { ring: 0.5, maxStepDeg: 150 };
+export const RATIOS = [1, 2, 5]; // stick circles per knob turn
 
 /** Degrees from one angle to another, the short way round. */
 export const swept = (from, to) => ((to - from + 540) % 360) - 180;
@@ -102,27 +103,83 @@ export const swept = (from, to) => ((to - from + 540) % 360) - 180;
 /** Screen angle of a stick (clockwise positive, like the knobs), or null near the middle. */
 export const stickAngle = (x = 0, y = 0) => (Math.hypot(x, y) >= STICK.ring ? (Math.atan2(y, x) * 180) / Math.PI : null);
 
+// Standard-mapping button numbers. RB and RT change the circle ratio; Start and Back open and leave the menu.
+export const PAD = { a: 0, b: 1, faster: 5, finer: 7, back: 8, start: 9 };
+const DPAD = { up: 12, down: 13, left: 14, right: 15 };
+// A held direction repeats, and after `fastAfter` repeats says so, for long sliders.
+export const REPEAT = { delayMs: 400, everyMs: 90, fastAfter: 8, tilt: 0.7 };
+
+/** The menu direction held: the D-pad, or else the left stick pushed well over. */
+function direction(pad, down) {
+  const key = Object.keys(DPAD).find((name) => down(DPAD[name]));
+  if (key) return key;
+  const [x = 0, y = 0] = pad.axes;
+  if (Math.hypot(x, y) < REPEAT.tilt) return null;
+  if (Math.abs(x) > Math.abs(y)) return x > 0 ? 'right' : 'left';
+  return y > 0 ? 'down' : 'up';
+}
+
+/**
+ * The next control for the menu: the nearest box that way from boxes[from]. With nothing that
+ * way, the previous or next one in page order, so that no control is a dead end.
+ */
+export function nextBox(boxes, from, dir) {
+  const centre = (box) => [box.left + box.width / 2, box.top + box.height / 2];
+  const start = centre(boxes[from]);
+  const axis = dir === 'left' || dir === 'right' ? 0 : 1;
+  const sign = dir === 'right' || dir === 'down' ? 1 : -1;
+  let best = -1;
+  let score = Infinity;
+  boxes.forEach((box, i) => {
+    const point = centre(box);
+    const along = (point[axis] - start[axis]) * sign;
+    const total = along + 2 * Math.abs(point[1 - axis] - start[1 - axis]);
+    if (i !== from && along > 4 && total < score) [best, score] = [i, total];
+  });
+  return best >= 0 ? best : (from + sign + boxes.length) % boxes.length;
+}
+
 /**
  * Reads one standard-mapping gamepad per frame. Sticks give the degrees circled since the last frame;
- * A and B report press edges only. A pad's first frame, and frames while inactive, only
- * record button state, so a button held during connect or refocus does not toggle.
+ * buttons report press edges only; nav is a menu direction, repeated while held. A pad's first frame,
+ * and frames while inactive, only record what is held, so it does not act on connect or refocus.
  */
 export function createPadReader() {
   let index = null;
-  let held = [false, false];
+  let held = {};
   let last = [null, null]; // stick angles of the previous frame
-  const idle = { left: 0, right: 0, a: false, b: false };
-  return (pad, active = true) => {
+  let heading = null;
+  let repeatAt = Infinity;
+  let repeats = 0;
+  const off = Object.fromEntries(Object.keys(PAD).map((name) => [name, false]));
+  const idle = { left: 0, right: 0, ...off, nav: null, fast: false };
+  return (pad, active = true, now = 0) => {
     if (!pad) {
       index = null;
       last = [null, null];
       return idle;
     }
-    const now = [0, 1].map((i) => Boolean(pad.buttons[i]?.pressed));
+    const down = (i) => Boolean(pad.buttons[i]?.pressed || pad.buttons[i]?.value > 0.5); // RT is analog
     const fresh = index !== pad.index;
-    const edge = now.map((down, i) => !fresh && down && !held[i]);
     index = pad.index;
-    held = now;
+    const pressed = {};
+    for (const [name, i] of Object.entries(PAD)) {
+      const is = down(i);
+      pressed[name] = !fresh && is && !held[name];
+      held[name] = is;
+    }
+    const dir = direction(pad, down);
+    let nav = null;
+    if (dir !== heading || !active) {
+      nav = !fresh && active ? dir : null;
+      heading = dir;
+      repeatAt = nav ? now + REPEAT.delayMs : Infinity;
+      repeats = 0;
+    } else if (now >= repeatAt) {
+      nav = dir;
+      repeatAt = now + REPEAT.everyMs;
+      repeats++;
+    }
     const angles = [0, 2].map((i) => (active ? stickAngle(pad.axes[i], pad.axes[i + 1]) : null));
     const [left, right] = angles.map((angle, i) => {
       if (fresh || angle === null || last[i] === null) return 0;
@@ -130,6 +187,6 @@ export function createPadReader() {
       return Math.abs(delta) > STICK.maxStepDeg ? 0 : delta; // a flick across the middle is not a circle
     });
     last = angles;
-    return active ? { left, right, a: edge[0], b: edge[1] } : idle;
+    return active ? { left, right, ...pressed, nav, fast: repeats > REPEAT.fastAfter } : idle;
   };
 }

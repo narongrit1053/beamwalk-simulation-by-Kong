@@ -55,12 +55,16 @@ to the standard pairs.
 | Input | Turn | Switch |
 |---|---|---|
 | Mouse | Click a knob, then scroll: up = clockwise, 5° a notch, Shift = 1°. Dragging in a circle around the knob also works. Esc or a click on empty space releases it; the wheel then zooms the camera. | A and B buttons on screen |
-| Gamepad (standard layout) | Circle the left and right sticks to turn the left and right knobs, together if you like: clockwise turns clockwise. Just pushing a stick does nothing. | A = horizontal/vertical, B = mirrors/collimator |
+| Gamepad (standard layout) | Circle the left and right sticks to turn the left and right knobs, together if you like: clockwise turns clockwise. Just pushing a stick does nothing. RB / RT = less or more circles per turn. | A = horizontal/vertical, B = mirrors/collimator, Start = menu |
 | Keyboard | Tab to a knob, arrow keys (Shift = 1°), Page Up/Down = 45° | A and B keys |
 | Touch | Drag in a circle around a knob | Tap A or B |
 
 **Circle ratio** (under A and B) sets how many circles of a stick or a drag turn a knob once: 1:1, 1:2 (two
 circles) or 1:5 (five circles, finest). The wheel and keys are not affected.
+
+**Gamepad menu:** **Start** jumps to the view buttons. The D-pad (or left stick) moves to any button on screen,
+including the optics panel, where left and right change a value. **A** presses, **B** closes the panel or leaves,
+and **Back** returns to the knobs. Orbiting the bench and picking screws on the model still need a mouse or finger.
 
 Drag the bench to orbit the camera. A browser shows a gamepad only after one of its buttons is pressed; that
 first press wakes it and does not switch anything.

@@ -1,12 +1,13 @@
 // App entry: one sim, the 3D scene, and the HUD around it.
 import { createSim, OPTICS } from './sim/optics.js';
 import { createScene } from './scene/index.js';
-import { INITIAL_MODE, pairFor, pickModelKnob, toggleAxis, toggleGroup } from './input/mapping.js';
+import { INITIAL_MODE, RATIOS, pairFor, pickModelKnob, toggleAxis, toggleGroup } from './input/mapping.js';
 import { bindControls } from './input/controls.js';
 import { createKnob } from './ui/knob.js';
 import { createHud, percentOf } from './ui/hud.js';
 import { createSound, decode } from './ui/effects.js';
 import { createOpticsPanel } from './ui/optics-panel.js';
+import { createPadMenu } from './ui/pad-menu.js';
 
 const el = (id) => document.getElementById(id);
 const canvas = el('scene');
@@ -97,7 +98,21 @@ function select(side) {
   refresh();
 }
 
+/** The line under the screen size: whether a gamepad is there, and what its buttons do now. */
+function showPad() {
+  el('pad-state').textContent = padShown === 'standard'
+    ? (menu.open ? 'Menu: D-pad · A press · Back' : 'Start: menu · RB/RT: ratio')
+    : padShown === 'other' ? 'Gamepad: unknown layout' : 'Gamepad: press a button';
+}
+
+function setRatio(value) {
+  ratio = value;
+  el('gear').querySelector(`input[value="${value}"]`).checked = true;
+  el('gear-note').textContent = `${value} circle${value > 1 ? 's' : ''} = 1 turn`;
+}
+
 const actions = {
+  stepRatio: (by) => setRatio(RATIOS[Math.max(0, Math.min(RATIOS.length - 1, RATIOS.indexOf(ratio) + by))]),
   turn(side, deg) {
     const knob = pairFor(mode)[side];
     const before = sim.snapshot().knobs[knob.id];
@@ -137,18 +152,16 @@ const actions = {
     if (state === padShown) return;
     const was = padShown;
     padShown = state;
-    el('pad-state').textContent = !pad ? 'Gamepad: press a button' : state === 'standard' ? 'Gamepad connected' : 'Gamepad: unknown layout';
+    showPad();
     el('pad-state').classList.toggle('on', Boolean(pad));
     if (was !== undefined) announce(pad ? 'Gamepad connected' : 'Gamepad disconnected');
   },
 };
 
-bindControls({ canvas, dials: { left: knobs.left.dial, right: knobs.right.dial }, actions });
+const menu = createPadMenu({ panel: el('optics-panel'), closePanel: () => showPanel(false), changed: showPad });
+bindControls({ canvas, dials: { left: knobs.left.dial, right: knobs.right.dial }, actions, menu });
 
-el('gear').addEventListener('change', (event) => {
-  ratio = Number(event.target.value);
-  el('gear-note').textContent = `${ratio} circle${ratio > 1 ? 's' : ''} = 1 turn`;
-});
+el('gear').addEventListener('change', (event) => setRatio(Number(event.target.value)));
 el('mode-axis').addEventListener('click', actions.axis);
 el('mode-group').addEventListener('click', actions.group);
 el('new-target').addEventListener('click', () => {

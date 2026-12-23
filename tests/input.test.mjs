@@ -1,13 +1,17 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {
-  INITIAL_MODE, pairFor, pickModelKnob, toggleAxis, toggleGroup, createWheel, createPadReader, STICK,
+  INITIAL_MODE, pairFor, pickModelKnob, toggleAxis, toggleGroup, createWheel, createPadReader, nextBox, PAD, REPEAT, STICK,
 } from '../src/input/mapping.js';
 import { createSim, matchOptics, DEFAULT_OPTICS, KNOBS } from '../src/sim/optics.js';
 import { goodZones } from '../src/ui/hud.js';
 
-const pad = ({ axes = [0, 0, 0, 0], a = false, b = false, index = 0 } = {}) =>
-  ({ index, axes, buttons: [{ pressed: a }, { pressed: b }] });
+const pad = ({ axes = [0, 0, 0, 0], a = false, b = false, down = [], index = 0 } = {}) => {
+  const buttons = Array.from({ length: 16 }, (_, i) => ({ pressed: down.includes(i) }));
+  buttons[0].pressed ||= a;
+  buttons[1].pressed ||= b;
+  return { index, axes, buttons };
+};
 
 test('A switches the axis, B switches to the collimator and back, A is inert there', () => {
   assert.equal(pairFor(INITIAL_MODE).left.id, 'm1.yaw');
@@ -105,7 +109,7 @@ test('buttons act on press edges only', () => {
 test('nothing moves while unfocused, and a button held on return does not toggle', () => {
   const read = createPadReader();
   read(pad());
-  assert.deepEqual(read(pad({ axes: [1, 0, 1, 0], a: true }), false), { left: 0, right: 0, a: false, b: false });
+  assert.deepEqual(read(pad({ axes: [1, 0, 1, 0], a: true }), false), { left: 0, right: 0, a: false, b: false, faster: false, finer: false, back: false, start: false, nav: null, fast: false });
   assert.equal(read(pad({ a: true })).a, false);
   assert.equal(read(pad({ axes: [0, 1, 0, 0] })).left, 0, 'no jump from an angle seen before');
   assert.equal(read(null).left, 0);
@@ -158,4 +162,41 @@ test('aiming zones follow the laser wavelength', () => {
   const blue = goodZones(matchOptics({ beamDiameterMm: 1, focalMm: 11, wavelengthNm: 450 }));
   assert.ok(Math.abs(blue.offsetMm - red.offsetMm) < 1e-9);
   assert.ok(Math.abs(blue.angleMrad - (red.angleMrad * 450) / 633) < 1e-9);
+});
+
+test('RB, RT, Start and Back report one press each; RT also as an analog value', () => {
+  const read = createPadReader();
+  read(pad());
+  const frame = read(pad({ down: [PAD.faster, PAD.start, PAD.back] }));
+  assert.ok(frame.faster && frame.start && frame.back && !frame.finer);
+  assert.equal(read(pad({ down: [PAD.faster] })).faster, false, 'still held');
+  const analog = pad();
+  analog.buttons[PAD.finer] = { pressed: false, value: 0.8 };
+  assert.equal(read(analog).finer, true);
+});
+
+test('menu directions: D-pad or left stick, repeating while held, faster after a while', () => {
+  const read = createPadReader();
+  const at = (now, input) => read(pad(input), true, now);
+  at(0);
+  assert.equal(at(10, { down: [13] }).nav, 'down');
+  assert.equal(at(100, { down: [13] }).nav, null, 'waits before repeating');
+  assert.equal(at(10 + REPEAT.delayMs, { down: [13] }).nav, 'down');
+  let now = 10 + REPEAT.delayMs;
+  let frame;
+  for (let i = 0; i < REPEAT.fastAfter; i++) frame = at((now += REPEAT.everyMs), { down: [13] });
+  assert.equal(frame.fast, true);
+  assert.equal(at(now + 1).nav, null);
+  assert.equal(at(now + 2, { axes: [-0.9, 0.1, 0, 0] }).nav, 'left');
+  assert.equal(at(now + 3, { axes: [0.3, 0.3, 0, 0] }).nav, null, 'a small tilt is not a direction');
+});
+
+test('menu: moves to the nearest control that way, and never gets stuck', () => {
+  const box = (left, top) => ({ left, top, width: 80, height: 30 });
+  const boxes = [box(0, 0), box(100, 0), box(0, 40), box(100, 40), box(-600, 400)];
+  assert.equal(nextBox(boxes, 0, 'right'), 1);
+  assert.equal(nextBox(boxes, 0, 'down'), 2);
+  assert.equal(nextBox(boxes, 3, 'up'), 1);
+  assert.equal(nextBox(boxes, 2, 'left'), 4);
+  assert.equal(nextBox(boxes, 4, 'left'), 3, 'nothing further left: the one before');
 });

@@ -4,8 +4,8 @@ import { createWheel, createPadReader, swept, WHEEL } from './mapping.js';
 
 const ARROWS = { ArrowUp: 1, ArrowRight: 1, ArrowDown: -1, ArrowLeft: -1, PageUp: 9, PageDown: -9 };
 
-/** actions: { turn(side, deg), circle(side, deg), select(side|null), selected(), axis(), group(), pad(pad|null), knobAt(event), pick(id), label(id) } */
-export function bindControls({ canvas, dials, actions }) {
+/** actions: { turn(side, deg), circle(side, deg), select(side|null), selected(), axis(), group(), pad(pad|null), knobAt(event), pick(id), label(id), stepRatio(by) } */
+export function bindControls({ canvas, dials, actions, menu }) {
   const wheel = createWheel();
 
   // Capture phase: runs before the camera controls, so a selected knob keeps the wheel.
@@ -90,16 +90,30 @@ export function bindControls({ canvas, dials, actions }) {
   let focused = true;
   addEventListener('blur', () => (focused = false));
   addEventListener('focus', () => (focused = true));
-  const poll = () => {
+  // A mouse or a finger takes over from the gamepad menu.
+  addEventListener('pointerdown', () => menu.leave(), { capture: true });
+  const poll = (now) => {
     requestAnimationFrame(poll);
     const pads = [...(navigator.getGamepads?.() ?? [])].filter((p) => p && p.connected !== false);
     const pad = pads.find((p) => p.mapping === 'standard') ?? pads[0] ?? null;
     actions.pad(pad);
-    const frame = read(pad, focused);
-    if (frame.a) actions.axis();
-    if (frame.b) actions.group();
-    if (frame.left) actions.circle('left', frame.left);
-    if (frame.right) actions.circle('right', frame.right);
+    const frame = read(pad, focused, now);
+    if (!pad) menu.leave();
+    if (frame.faster) actions.stepRatio(-1);
+    if (frame.finer) actions.stepRatio(1);
+    if (frame.start) menu.start();
+    else if (menu.open) {
+      // In the menu the sticks and A, B work the interface, not the knobs.
+      if (frame.back) menu.exit();
+      else if (frame.b) menu.back();
+      else if (frame.a) menu.press();
+      else if (frame.nav) menu.move(frame.nav, frame.fast);
+    } else {
+      if (frame.a) actions.axis();
+      if (frame.b) actions.group();
+      if (frame.left) actions.circle('left', frame.left);
+      if (frame.right) actions.circle('right', frame.right);
+    }
   };
   requestAnimationFrame(poll);
 }

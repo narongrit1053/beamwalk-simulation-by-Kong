@@ -38,7 +38,7 @@ export function createOpticsPanel(root, sim) {
       </fieldset>
       ${KEYS.map((key) => `<div class="field known" data-known="${key}">
           <label for="calc-${key}">Known: ${label(key)}</label>
-          <input type="number" id="calc-${key}" data-calc="${key}" min="0" step="any" inputmode="decimal">
+          <input type="number" id="calc-${key}" data-calc="${key}" min="0" step="${FIELDS[key].step}" inputmode="decimal">
         </div>`).join('')}
       <p class="result" aria-live="polite"><span data-result></span></p>
       <p class="warn" data-warn></p>
