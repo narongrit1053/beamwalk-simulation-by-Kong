@@ -1,0 +1,110 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Scene demo</title>
+  <link rel="icon" href="data:,">
+  <style>
+    html, body { margin: 0; height: 100%; background: #000; color: #ccc; font: 12px monospace; }
+    canvas { display: block; width: 100%; height: 100%; touch-action: none; }
+    #bar { position: fixed; left: 8px; bottom: 8px; display: flex; gap: 6px; flex-wrap: wrap; align-items: center; }
+    button { font: inherit; background: #111; color: #ccc; border: 1px solid #444; padding: 6px 10px; cursor: pointer; }
+    body.clean #bar { display: none; }
+  </style>
+  <script type="importmap">
+    { "imports": { "three": "./vendor/three/build/three.module.js", "three/addons/": "./vendor/three/addons/" } }
+  </script>
+</head>
+<body>
+  <canvas id="view"></canvas>
+  <div id="bar">
+    <button data-view="bench">bench</button>
+    <button data-view="m1">m1</button>
+    <button data-view="m2">m2</button>
+    <button data-view="coupler">coupler</button>
+    <button id="align">align</button>
+    <button id="reset">reset</button>
+    <span id="readout">loading</span>
+  </div>
+  <script type="module">
+    // Test harness only. Keys: 1-5 pick a knob, arrows turn it (Shift = fine).
+    import { createSim, formatPower, KNOBS } from './src/sim/optics.js';
+    import { createScene } from './src/scene/index.js';
+
+    const query = new URLSearchParams(location.search);
+    const canvas = document.getElementById('view');
+    const readout = document.getElementById('readout');
+    if (query.has('clean')) document.body.classList.add('clean');
+    if (query.has('w')) Object.assign(canvas.style, { width: `${query.get('w')}px`, height: `${query.get('h')}px` });
+
+    const sim = createSim({ seed: Number(query.get('seed') ?? 1) });
+    const t0 = performance.now();
+    let scene;
+    try {
+      scene = await createScene(canvas, {
+        reducedMotion: query.has('still') || matchMedia('(prefers-reduced-motion: reduce)').matches,
+        onProgress: (f) => (readout.textContent = `loading ${Math.round(f * 100)} %`),
+      });
+    } catch (error) {
+      readout.textContent = error.message;
+      throw error;
+    }
+    const loadMs = performance.now() - t0;
+    if (query.has('q')) scene.setQuality(Number(query.get('q')));
+    sim.subscribe((s) => scene.update(s));
+    scene.update(sim.snapshot());
+
+    // Drive every mirror knob to the answer with a numeric solve through the public API.
+    function align() {
+      const ids = KNOBS.slice(0, 4);
+      sim.set('col.focus', 0);
+      for (const id of ids) sim.set(id, 0);
+      const read = () => [...sim.snapshot().offsetMm, ...sim.snapshot().angleMrad];
+      for (let it = 0; it < 6; it++) {
+        const r = read();
+        const base = ids.map((id) => sim.snapshot().knobs[id]);
+        const m = [0, 1, 2, 3].map((i) => [0, 0, 0, 0, r[i]]);
+        ids.forEach((id, j) => {
+          sim.set(id, base[j] + 1);
+          const rp = read();
+          for (let i = 0; i < 4; i++) m[i][j] = rp[i] - r[i];
+          sim.set(id, base[j]);
+        });
+        for (let c = 0; c < 4; c++) {
+          for (let i = 0; i < 4; i++) {
+            if (i === c) continue;
+            const f = m[i][c] / m[c][c];
+            for (let j = c; j < 5; j++) m[i][j] -= f * m[c][j];
+          }
+        }
+        ids.forEach((id, i) => sim.set(id, base[i] - m[i][4] / m[i][i]));
+      }
+    }
+
+    let selected = 0;
+    scene.setActive({ left: KNOBS[0], right: KNOBS[2] });
+    addEventListener('keydown', (e) => {
+      if (e.key >= '1' && e.key <= '5') {
+        selected = Number(e.key) - 1;
+        scene.setActive({ left: KNOBS[selected] });
+        scene.setZoomEnabled(false);
+      }
+      if (e.key === 'Escape') scene.setZoomEnabled(true);
+      const step = (e.shiftKey ? 1 : 10) * ({ ArrowUp: 1, ArrowRight: 1, ArrowDown: -1, ArrowLeft: -1 }[e.key] ?? 0);
+      if (step) sim.nudge(KNOBS[selected], step);
+    });
+    document.querySelectorAll('[data-view]').forEach((b) => (b.onclick = () => scene.setView(b.dataset.view)));
+    document.getElementById('align').onclick = align;
+    document.getElementById('reset').onclick = () => sim.reset();
+
+    setInterval(() => {
+      const s = sim.snapshot();
+      const p = formatPower(s.powerW);
+      readout.textContent = `${p.value} ${p.unit} | ${s.hit} | knob ${KNOBS[selected]} | ${scene.stats.fps} fps, ${scene.stats.drawCalls} calls`;
+    }, 500);
+
+    window.demo = { scene, sim, align, loadMs };
+  </script>
+</body>
+</html>

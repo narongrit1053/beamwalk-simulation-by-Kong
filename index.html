@@ -1,0 +1,109 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>Beam Walk · laser alignment simulator</title>
+  <meta name="description" content="Walk a laser beam into an optical fiber: turn two mirror mounts and watch the power meter climb.">
+  <meta name="color-scheme" content="dark">
+  <meta name="theme-color" content="#000000">
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Crect width='16' height='16' fill='%23000'/%3E%3Ccircle cx='8' cy='8' r='3' fill='%23ffb700'/%3E%3C/svg%3E">
+  <link rel="preload" href="assets/fonts/jetbrains-mono-latin-wght-normal.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="preload" href="assets/fonts/kode-mono-latin-wght-normal.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="stylesheet" href="styles/main.css">
+  <script type="importmap">
+    { "imports": { "three": "./vendor/three/build/three.module.js", "three/addons/": "./vendor/three/addons/" } }
+  </script>
+  <script type="module" src="src/main.js"></script>
+</head>
+<body>
+  <canvas id="scene" role="img" aria-label="3D optical bench: laser, two mirror mounts, fiber coupler and power meter. Drag to orbit, scroll to zoom."></canvas>
+  <div class="shade" aria-hidden="true"></div>
+  <div class="rings" aria-hidden="true"><i></i><i></i><i></i></div>
+  <div class="frame" aria-hidden="true"><i></i><i></i><i></i><i></i><b></b><b></b></div>
+
+  <main>
+    <header class="title">
+      <h1>Beam Walk</h1>
+      <p><em>Mirror 1</em> fixes position, <em>Mirror 2</em> angle. Click a screw or the lens to pick it.</p>
+      <h2>Alignment log</h2>
+      <ul id="checklist"></ul>
+    </header>
+
+    <aside class="tools">
+      <p class="stats"><span id="size"></span><span id="fps"></span><span id="pad-state">Gamepad: press a button</span></p>
+      <div class="views" role="group" aria-label="Camera view">
+        <button type="button" data-view="bench" aria-pressed="true">Bench</button>
+        <button type="button" data-view="m1" aria-pressed="false">Mirror 1</button>
+        <button type="button" data-view="m2" aria-pressed="false">Mirror 2</button>
+        <button type="button" data-view="coupler" aria-pressed="false">Coupler</button>
+        <button type="button" id="scopes-toggle" aria-pressed="true">Scopes</button>
+        <button type="button" id="capture">Capture</button>
+        <button type="button" id="optics-toggle" aria-expanded="false" aria-controls="optics-panel">Optics + calc</button>
+      </div>
+    </aside>
+
+    <section class="optics-panel" id="optics-panel" aria-label="Optics settings and calculator" hidden></section>
+
+    <div class="knob left" id="knob-left"></div>
+    <div class="knob right" id="knob-right"></div>
+
+    <div class="dock">
+      <figure class="scope" id="scope-offsetMm">
+        <svg viewBox="-60 -60 120 120" aria-hidden="true">
+          <circle class="edge" r="52"/><circle class="zone" r="16"/><path d="M-58 0H-20M20 0H58M0-58V-20M0 20V58"/><circle class="dot" r="5"/>
+        </svg>
+        <figcaption>Position <i class="unit">mm</i><span data-value></span></figcaption>
+      </figure>
+
+      <div class="centre">
+        <section class="power" aria-label="Power meter">
+          <h2 class="status" id="status"></h2>
+          <p class="reading"><span id="power-value">0.0</span><i class="unit" id="power-unit">nW</i></p>
+          <p class="ratio">Coupling <b id="coupling">0 %</b><span id="limit" hidden></span><span>Peak <b id="peak">0 %</b></span></p>
+          <div class="linear" aria-hidden="true">
+            <i id="linear-fill"></i><u id="linear-peak"></u>
+            <s id="linear-limit" hidden></s><s style="left:10%"></s><s style="left:50%"></s><s style="left:80%"></s>
+          </div>
+          <div class="log" aria-hidden="true">
+            <i class="bed"></i><i id="log-fill"></i><u id="log-peak"></u>
+          </div>
+          <p class="log-scale" aria-hidden="true"><span style="left:0">1 <i class="unit">nW</i></span><span style="left:44.8%">1 <i class="unit">µW</i></span><span style="left:89.6%">1 <i class="unit">mW</i></span></p>
+        </section>
+
+      <div class="modes">
+        <button type="button" id="mode-axis" class="mode">
+          <kbd>A</kbd><span data-option="h">Horizontal</span><span data-option="v">Vertical</span>
+        </button>
+        <button type="button" id="mode-group" class="mode">
+          <kbd>B</kbd><span data-option="mirrors">Mirrors</span><span data-option="col">Collimator</span>
+        </button>
+      </div>
+
+      </div>
+
+      <figure class="scope" id="scope-angleMrad">
+        <svg viewBox="-60 -60 120 120" aria-hidden="true">
+          <circle class="edge" r="52"/><circle class="zone" r="10"/><path d="M-58 0H-20M20 0H58M0-58V-20M0 20V58"/><circle class="dot" r="5"/>
+        </svg>
+        <figcaption>Angle <i class="unit">mrad</i><span data-value></span></figcaption>
+      </figure>
+    </div>
+
+    <footer class="credit">
+      <span>Three.js bench</span> ·
+      <button type="button" id="sound" aria-pressed="false">Sound off</button>
+    </footer>
+
+    <button type="button" id="new-target" class="action">New target</button>
+  </main>
+
+  <p class="sr-only" id="announce" aria-live="polite"></p>
+
+  <div id="intro" role="status">
+    <p>Beam Walk</p>
+    <p id="intro-progress">0 %</p>
+  </div>
+  <noscript><p class="noscript">This simulator needs JavaScript.</p></noscript>
+</body>
+</html>
