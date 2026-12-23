@@ -66,6 +66,9 @@ circles) or 1:5 (five circles, finest). The wheel and keys are not affected.
 including the optics panel, where left and right change a value. **A** presses, **B** closes the panel or leaves,
 and **Back** returns to the knobs. Orbiting the bench and picking screws on the model still need a mouse or finger.
 
+**Graphics** (top right) switches the sharpness of the 3D picture: low, medium or high. It starts on low each
+time the page is opened.
+
 Drag the bench to orbit the camera. A browser shows a gamepad only after one of its buttons is pressed; that
 first press wakes it and does not switch anything.
 

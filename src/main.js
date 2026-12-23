@@ -13,6 +13,10 @@ const el = (id) => document.getElementById(id);
 const canvas = el('scene');
 const reducedMotion = matchMedia('(prefers-reduced-motion: reduce)').matches;
 
+// Sharpness of the 3D picture: [name, the scene's resolution step]. The app starts on the lowest.
+const GRAPHICS = [['low', 2], ['medium', 1], ['high', 0]];
+let graphics = 0;
+
 const sim = createSim();
 const hud = createHud();
 const sound = createSound();
@@ -162,6 +166,16 @@ const menu = createPadMenu({ panel: el('optics-panel'), closePanel: () => showPa
 bindControls({ canvas, dials: { left: knobs.left.dial, right: knobs.right.dial }, actions, menu });
 
 el('gear').addEventListener('change', (event) => setRatio(Number(event.target.value)));
+function showGraphics() {
+  const [name, step] = GRAPHICS[graphics];
+  el('graphics').textContent = `Graphics: ${name}`;
+  scene?.setQuality(step);
+}
+el('graphics').addEventListener('click', () => {
+  graphics = (graphics + 1) % GRAPHICS.length;
+  showGraphics();
+  announce(`Graphics ${GRAPHICS[graphics][0]}`);
+});
 el('mode-axis').addEventListener('click', actions.axis);
 el('mode-group').addEventListener('click', actions.group);
 el('new-target').addEventListener('click', () => {
@@ -232,6 +246,7 @@ try {
   sim.subscribe(scene.update);
   scene.update(sim.snapshot()); // subscribe only reports changes
   scene.setZoomEnabled(!selected);
+  showGraphics();
   showMode(false);
   el('intro').classList.add('done');
 } catch (error) {
