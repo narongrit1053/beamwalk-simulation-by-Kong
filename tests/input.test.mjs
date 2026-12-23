@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {
-  INITIAL_MODE, pairFor, pickModelKnob, toggleAxis, toggleGroup, createWheel, createPadReader, stickResponse, STICK,
+  INITIAL_MODE, pairFor, pickModelKnob, toggleAxis, toggleGroup, createWheel, createPadReader, STICK,
 } from '../src/input/mapping.js';
 import { createSim, matchOptics, DEFAULT_OPTICS, KNOBS } from '../src/sim/optics.js';
 import { goodZones } from '../src/ui/hud.js';
@@ -49,22 +49,41 @@ test('wheel: trackpad deltas add up, and reset when the direction flips', () => 
   assert.equal(wheel({ deltaY: 10 }), 0);
 });
 
-test('stick: deadzone 0.12, rescaled, cubic, signed', () => {
-  assert.equal(stickResponse(0.12), 0);
-  assert.equal(stickResponse(-0.1), 0);
-  assert.equal(stickResponse(1), 1);
-  assert.equal(stickResponse(-1), -1);
-  assert.equal(stickResponse(1.2), 1);
-  assert.ok(Math.abs(stickResponse(0.56) - 0.125) < 1e-9);
+// Stick axes at a screen angle (0 = right, 90 = down), as far out as `size`.
+const at = (deg, size = 1) => [Math.cos((deg * Math.PI) / 180) * size, Math.sin((deg * Math.PI) / 180) * size];
+const near = (actual, expected) => assert.ok(Math.abs(actual - expected) < 1e-9, `${actual} != ${expected}`);
+
+test('stick: circling turns by the angle swept, clockwise positive, also across the 180 degree seam', () => {
+  const read = createPadReader();
+  const left = (deg) => read(pad({ axes: [...at(deg), 0, 0] })).left;
+  read(pad());
+  assert.equal(left(0), 0, 'reaching the ring does not turn');
+  near(left(90), 90);
+  near(left(170), 80);
+  near(left(-170), 20);
+  near(left(150), -40);
+  let total = 0;
+  for (let deg = 195; deg <= 510; deg += 45) total += left(deg);
+  near(total, 360);
 });
 
-test('both sticks drive both knobs in the same frame; frame time is clamped', () => {
+test('stick: pushing, drift, release and flicks across the middle do not turn', () => {
   const read = createPadReader();
-  read(pad(), 0.016);
-  const frame = read(pad({ axes: [1, 0, -1, 0] }), 0.016);
-  assert.ok(Math.abs(frame.left - STICK.degPerSec * 0.016) < 1e-9);
-  assert.ok(Math.abs(frame.right + STICK.degPerSec * 0.016) < 1e-9);
-  assert.equal(read(pad({ axes: [1, 0, 0, 0] }), 5).left, STICK.degPerSec * STICK.maxDt);
+  const left = (axes) => read(pad({ axes: [...axes, 0, 0] })).left;
+  read(pad());
+  for (const axes of [at(0), at(0), [0, 0], at(120), [0, 0]]) assert.equal(left(axes), 0);
+  for (const deg of [0, 90, 180]) assert.equal(left(at(deg, STICK.ring - 0.1)), 0, 'a small wobble');
+  left(at(0));
+  assert.equal(left(at(180)), 0, 'flicked straight across');
+});
+
+test('both sticks turn both knobs in the same frame', () => {
+  const read = createPadReader();
+  read(pad());
+  read(pad({ axes: [...at(0), ...at(0)] }));
+  const frame = read(pad({ axes: [...at(30), ...at(-30)] }));
+  near(frame.left, 30);
+  near(frame.right, -30);
 
   const sim = createSim({ seed: 3 });
   const before = sim.snapshot().knobs;
@@ -76,20 +95,21 @@ test('both sticks drive both knobs in the same frame; frame time is clamped', ()
 
 test('buttons act on press edges only', () => {
   const read = createPadReader();
-  assert.equal(read(pad({ a: true }), 0.016).a, false, 'held while connecting');
-  read(pad(), 0.016);
-  assert.equal(read(pad({ a: true }), 0.016).a, true);
-  assert.equal(read(pad({ a: true }), 0.016).a, false, 'still held');
-  assert.equal(read(pad({ b: true }), 0.016).b, true);
+  assert.equal(read(pad({ a: true })).a, false, 'held while connecting');
+  read(pad());
+  assert.equal(read(pad({ a: true })).a, true);
+  assert.equal(read(pad({ a: true })).a, false, 'still held');
+  assert.equal(read(pad({ b: true })).b, true);
 });
 
 test('nothing moves while unfocused, and a button held on return does not toggle', () => {
   const read = createPadReader();
-  read(pad(), 0.016);
-  assert.deepEqual(read(pad({ axes: [1, 0, 1, 0], a: true }), 0.016, false), { left: 0, right: 0, a: false, b: false });
-  assert.equal(read(pad({ a: true }), 0.016).a, false);
-  assert.equal(read(null, 0.016).left, 0);
-  assert.equal(read(pad({ a: true }), 0.016).a, false, 'reconnect primes again');
+  read(pad());
+  assert.deepEqual(read(pad({ axes: [1, 0, 1, 0], a: true }), false), { left: 0, right: 0, a: false, b: false });
+  assert.equal(read(pad({ a: true })).a, false);
+  assert.equal(read(pad({ axes: [0, 1, 0, 0] })).left, 0, 'no jump from an angle seen before');
+  assert.equal(read(null).left, 0);
+  assert.equal(read(pad({ a: true })).a, false, 'reconnect primes again');
 });
 
 test('model clicks: first knob to the left control, second to the right, then in turn', () => {

@@ -1,9 +1,10 @@
-// DOM wiring for mouse, touch, keyboard and gamepad. Every turn goes out through actions.turn.
-import { createWheel, createPadReader, WHEEL } from './mapping.js';
+// DOM wiring for mouse, touch, keyboard and gamepad. Every turn goes out through actions.turn;
+// circling (a stick or a drag) goes through actions.circle, which applies the chosen ratio first.
+import { createWheel, createPadReader, swept, WHEEL } from './mapping.js';
 
 const ARROWS = { ArrowUp: 1, ArrowRight: 1, ArrowDown: -1, ArrowLeft: -1, PageUp: 9, PageDown: -9 };
 
-/** actions: { turn(side, deg), select(side|null), selected(), axis(), group(), pad(pad|null), knobAt(event), pick(id), label(id) } */
+/** actions: { turn(side, deg), circle(side, deg), select(side|null), selected(), axis(), group(), pad(pad|null), knobAt(event), pick(id), label(id) } */
 export function bindControls({ canvas, dials, actions }) {
   const wheel = createWheel();
 
@@ -35,8 +36,8 @@ export function bindControls({ canvas, dials, actions }) {
       if (!dial.hasPointerCapture(event.pointerId)) return;
       const angle = angleAt(event);
       if (angle !== null && last !== null) {
-        const delta = ((angle - last + 540) % 360) - 180;
-        if (delta) actions.turn(side, delta);
+        const delta = swept(last, angle);
+        if (delta) actions.circle(side, delta);
       }
       last = angle;
     });
@@ -77,7 +78,7 @@ export function bindControls({ canvas, dials, actions }) {
 
   addEventListener('keydown', (event) => {
     if (event.repeat || event.ctrlKey || event.metaKey || event.altKey) return;
-    if (event.target.closest?.('input, select, textarea')) return;
+    if (event.target.closest?.('input:not([type=radio]), select, textarea')) return;
     const key = event.key.toLowerCase();
     if (key === 'a') actions.axis();
     else if (key === 'b') actions.group();
@@ -87,21 +88,18 @@ export function bindControls({ canvas, dials, actions }) {
   // Gamepad: polled every frame. Paused while the window is not focused.
   const read = createPadReader();
   let focused = true;
-  let previous = performance.now();
   addEventListener('blur', () => (focused = false));
   addEventListener('focus', () => (focused = true));
-  const poll = (now) => {
+  const poll = () => {
     requestAnimationFrame(poll);
-    const dt = (now - previous) / 1000;
-    previous = now;
     const pads = [...(navigator.getGamepads?.() ?? [])].filter((p) => p && p.connected !== false);
     const pad = pads.find((p) => p.mapping === 'standard') ?? pads[0] ?? null;
     actions.pad(pad);
-    const frame = read(pad, dt, focused);
+    const frame = read(pad, focused);
     if (frame.a) actions.axis();
     if (frame.b) actions.group();
-    if (frame.left) actions.turn('left', frame.left);
-    if (frame.right) actions.turn('right', frame.right);
+    if (frame.left) actions.circle('left', frame.left);
+    if (frame.right) actions.circle('right', frame.right);
   };
   requestAnimationFrame(poll);
 }

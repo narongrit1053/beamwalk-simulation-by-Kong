@@ -21,6 +21,7 @@ const knobs = { left: createKnob(el('knob-left'), 'left'), right: createKnob(el(
 let scene = null;
 let mode = INITIAL_MODE;
 let selected = null;
+let ratio = 1; // circles of a stick or drag per knob turn
 let turns = 0; // counts mode switches, for the ring spin
 let queued = false;
 let padShown;
@@ -107,6 +108,7 @@ const actions = {
       sound.tick(Math.max(0, 1 + Math.log10(Math.max(sim.snapshot().powerW, 1e-12) / OPTICS.p0W) / 6.7));
     }
   },
+  circle: (side, deg) => actions.turn(side, deg / ratio),
   select,
   selected: () => selected,
   knobAt: (event) => scene?.pickKnob?.(event.clientX, event.clientY, event.pointerType) ?? null,
@@ -143,6 +145,10 @@ const actions = {
 
 bindControls({ canvas, dials: { left: knobs.left.dial, right: knobs.right.dial }, actions });
 
+el('gear').addEventListener('change', (event) => {
+  ratio = Number(event.target.value);
+  el('gear-note').textContent = `${ratio} circle${ratio > 1 ? 's' : ''} = 1 turn`;
+});
 el('mode-axis').addEventListener('click', actions.axis);
 el('mode-group').addEventListener('click', actions.group);
 el('new-target').addEventListener('click', () => {

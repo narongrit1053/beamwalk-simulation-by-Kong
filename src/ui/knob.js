@@ -62,7 +62,7 @@ export function createKnob(root, side) {
       $('turns').textContent = `${signed(deg / 360, 2)} turns`;
       $('deg').textContent = `${signed(deg, spec.gain < 1 ? 1 : 0)}°`;
       $('extra').innerHTML = spec.id === 'col.focus' ? `lens ${signed(focusMm, 3)} <i class="unit">mm</i>` : '';
-      $('hint').textContent = atEnd ? 'End stop' : touch ? 'Drag to turn' : selected ? 'Selected · scroll' : `Click + scroll · ${stick}`;
+      $('hint').textContent = atEnd ? 'End stop' : touch ? 'Drag in a circle' : selected ? 'Selected · scroll' : `Scroll or circle ${stick}`;
       root.classList.toggle('selected', selected);
       root.classList.toggle('next', next);
       root.classList.toggle('at-end', atEnd);

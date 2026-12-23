@@ -93,27 +93,29 @@ export function createWheel() {
   };
 }
 
-export const STICK = { deadzone: 0.12, degPerSec: 120, maxDt: 0.05 };
+// A stick turns a knob by being circled: it counts once pushed out to the ring.
+export const STICK = { ring: 0.5, maxStepDeg: 150 };
 
-/** Rescaled deadzone, then cubic response. Input and output in -1..1. */
-export function stickResponse(value = 0) {
-  const size = Math.min(1, Math.abs(value));
-  if (!(size > STICK.deadzone)) return 0;
-  return Math.sign(value) * ((size - STICK.deadzone) / (1 - STICK.deadzone)) ** 3;
-}
+/** Degrees from one angle to another, the short way round. */
+export const swept = (from, to) => ((to - from + 540) % 360) - 180;
+
+/** Screen angle of a stick (clockwise positive, like the knobs), or null near the middle. */
+export const stickAngle = (x = 0, y = 0) => (Math.hypot(x, y) >= STICK.ring ? (Math.atan2(y, x) * 180) / Math.PI : null);
 
 /**
- * Reads one standard-mapping gamepad per frame. Sticks give knob degrees for this frame;
+ * Reads one standard-mapping gamepad per frame. Sticks give the degrees circled since the last frame;
  * A and B report press edges only. A pad's first frame, and frames while inactive, only
  * record button state, so a button held during connect or refocus does not toggle.
  */
 export function createPadReader() {
   let index = null;
   let held = [false, false];
+  let last = [null, null]; // stick angles of the previous frame
   const idle = { left: 0, right: 0, a: false, b: false };
-  return (pad, dtSeconds, active = true) => {
+  return (pad, active = true) => {
     if (!pad) {
       index = null;
+      last = [null, null];
       return idle;
     }
     const now = [0, 1].map((i) => Boolean(pad.buttons[i]?.pressed));
@@ -121,13 +123,13 @@ export function createPadReader() {
     const edge = now.map((down, i) => !fresh && down && !held[i]);
     index = pad.index;
     held = now;
-    if (!active) return idle;
-    const scale = STICK.degPerSec * Math.min(STICK.maxDt, Math.max(0, dtSeconds));
-    return {
-      left: stickResponse(pad.axes[0]) * scale,
-      right: stickResponse(pad.axes[2]) * scale,
-      a: edge[0],
-      b: edge[1],
-    };
+    const angles = [0, 2].map((i) => (active ? stickAngle(pad.axes[i], pad.axes[i + 1]) : null));
+    const [left, right] = angles.map((angle, i) => {
+      if (fresh || angle === null || last[i] === null) return 0;
+      const delta = swept(last[i], angle);
+      return Math.abs(delta) > STICK.maxStepDeg ? 0 : delta; // a flick across the middle is not a circle
+    });
+    last = angles;
+    return active ? { left, right, a: edge[0], b: edge[1] } : idle;
   };
 }
