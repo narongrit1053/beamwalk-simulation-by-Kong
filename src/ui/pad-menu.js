@@ -1,17 +1,19 @@
 // Gamepad menu: Start goes to the view buttons, the D-pad moves over every control on screen,
-// A presses, B closes the panel or leaves, Back returns to the knobs.
+// A presses, B closes the open sheet or leaves, Back returns to the knobs.
 import { nextBox } from '../input/mapping.js';
 
 const boxOf = (node) => (node.type === 'radio' ? node.closest('label') : node).getBoundingClientRect();
 const covers = (a, b) => a.left < b.right && a.right > b.left && a.top < b.bottom && a.bottom > b.top;
 
-/** panel: the optics sheet; closePanel(): hides it. changed(): the menu opened or closed. */
-export function createPadMenu({ panel, closePanel, changed }) {
+/** panels: the sheets over the bench; closePanel(sheet): hides one. changed(): the menu opened or closed. */
+export function createPadMenu({ panels, closePanel, changed }) {
   let open = false;
+  const openPanel = () => panels.find((panel) => !panel.hidden);
 
-  // What can be reached now: visible, enabled, and not hidden behind the open panel.
+  // What can be reached now: visible, enabled, and not hidden behind the open sheet.
   const controls = () => {
-    const sheet = panel.hidden ? null : panel.getBoundingClientRect();
+    const panel = openPanel();
+    const sheet = panel?.getBoundingClientRect();
     return [...document.querySelectorAll('main button, main input')].filter((node) => {
       const box = boxOf(node);
       return !node.disabled && box.width > 0 && getComputedStyle(node).visibility !== 'hidden'
@@ -38,7 +40,7 @@ export function createPadMenu({ panel, closePanel, changed }) {
     },
     /** Back to the knobs, with nothing left over the bench. */
     exit() {
-      if (!panel.hidden) closePanel();
+      if (openPanel()) closePanel(openPanel());
       document.activeElement?.blur();
       set(false);
     },
@@ -47,9 +49,10 @@ export function createPadMenu({ panel, closePanel, changed }) {
       set(false);
     },
     back() {
-      if (panel.hidden) return this.exit();
-      closePanel();
-      document.getElementById('optics-toggle').focus();
+      const panel = openPanel();
+      if (!panel) return this.exit();
+      closePanel(panel);
+      document.querySelector(`[aria-controls="${panel.id}"]`).focus();
     },
     move(dir, fast) {
       const list = controls();
@@ -68,10 +71,11 @@ export function createPadMenu({ panel, closePanel, changed }) {
       const list = controls();
       const node = list[current(list)];
       if (!node) return home();
-      const wasShut = panel.hidden;
+      const before = openPanel();
       node.click();
-      // Opening the panel moves into it.
-      if (wasShut && !panel.hidden) controls().find((inside) => panel.contains(inside))?.focus();
+      // Opening a sheet moves into it.
+      const panel = openPanel();
+      if (panel && panel !== before) controls().find((inside) => panel.contains(inside))?.focus();
     },
   };
 }

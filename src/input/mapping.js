@@ -128,12 +128,13 @@ export function nextBox(boxes, from, dir) {
   const start = centre(boxes[from]);
   const axis = dir === 'left' || dir === 'right' ? 0 : 1;
   const sign = dir === 'right' || dir === 'down' ? 1 : -1;
+  const astray = axis === 0 ? 4 : 2; // sideways moves hold to their row more than up and down to a column
   let best = -1;
   let score = Infinity;
   boxes.forEach((box, i) => {
     const point = centre(box);
     const along = (point[axis] - start[axis]) * sign;
-    const total = along + 2 * Math.abs(point[1 - axis] - start[1 - axis]);
+    const total = along + astray * Math.abs(point[1 - axis] - start[1 - axis]);
     if (i !== from && along > 4 && total < score) [best, score] = [i, total];
   });
   return best >= 0 ? best : (from + sign + boxes.length) % boxes.length;

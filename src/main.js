@@ -162,7 +162,8 @@ const actions = {
   },
 };
 
-const menu = createPadMenu({ panel: el('optics-panel'), closePanel: () => showPanel(false), changed: showPad });
+const panels = [el('optics-panel'), el('map-panel')];
+const menu = createPadMenu({ panels, closePanel: (sheet) => showPanel(sheet, false), changed: showPad });
 bindControls({ canvas, dials: { left: knobs.left.dial, right: knobs.right.dial }, actions, menu });
 
 el('gear').addEventListener('change', (event) => setRatio(Number(event.target.value)));
@@ -198,19 +199,25 @@ for (const button of document.querySelectorAll('[data-view]')) {
     for (const other of document.querySelectorAll('[data-view]')) other.setAttribute('aria-pressed', String(other === button));
   });
 }
-function showPanel(open) {
-  el('optics-panel').hidden = !open;
-  el('optics-toggle').setAttribute('aria-expanded', String(open));
+// One sheet at a time; each is opened by the button that names it in aria-controls.
+const toggleOf = (sheet) => document.querySelector(`[aria-controls="${sheet.id}"]`);
+function showPanel(sheet, open) {
+  if (open) for (const other of panels) if (other !== sheet && !other.hidden) showPanel(other, false);
+  const held = sheet.contains(document.activeElement);
+  sheet.hidden = !open;
+  toggleOf(sheet).setAttribute('aria-expanded', String(open));
   if (open) {
     select(null);
-    panel.prefill();
-  } else if (el('optics-panel').contains(document.activeElement)) el('optics-toggle').focus();
+    if (sheet.id === 'optics-panel') panel.prefill();
+  } else if (held) toggleOf(sheet).focus();
 }
-el('optics-toggle').addEventListener('click', () => showPanel(el('optics-panel').hidden));
-el('optics-panel').querySelector('.close').addEventListener('click', () => showPanel(false));
-el('optics-panel').addEventListener('keydown', (event) => event.key === 'Escape' && showPanel(false));
-// Typing or sliding in the panel must not also turn a knob with the wheel.
-el('optics-panel').addEventListener('focusin', () => select(null));
+for (const sheet of panels) {
+  toggleOf(sheet).addEventListener('click', () => showPanel(sheet, sheet.hidden));
+  sheet.querySelector('.close').addEventListener('click', () => showPanel(sheet, false));
+  sheet.addEventListener('keydown', (event) => event.key === 'Escape' && showPanel(sheet, false));
+  // Typing or sliding in a sheet must not also turn a knob with the wheel.
+  sheet.addEventListener('focusin', () => select(null));
+}
 el('capture').addEventListener('click', async () => {
   if (!scene) return;
   try {

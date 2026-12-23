@@ -225,6 +225,7 @@ button:active { scale: .94; }
 .action { position: absolute; right: var(--ui); bottom: var(--ui); color: #fff; padding: 0 18px; }
 .action::before { opacity: 1; scale: 1; color: var(--accent); inset: 4px 0; }
 .action:hover::before { scale: 1.06 1.14; }
+.map-open { position: absolute; right: var(--ui); bottom: calc(var(--ui) + 48px); padding: 0 18px; min-height: 32px; }
 
 /* Optics settings and calculator: the one panel, open only when asked for. */
 .optics-panel { position: absolute; z-index: 1; left: 50%; top: var(--ui); translate: -50% 0; width: min(640px, calc(100vw - 2 * var(--ui)), max(560px, 100vw - 700px)); max-height: calc(100vh - 2 * var(--ui)); overflow: auto;
@@ -252,6 +253,18 @@ button:active { scale: .94; }
 .optics-panel .close { position: absolute; top: 6px; right: 6px; min-height: 28px; border: 0; color: var(--accent); }
 .calculator h2 { padding-right: 56px; }
 .calculator h2 .unit { white-space: nowrap; }
+
+/* Controller map: what each button does, around a drawing of the pad. Shares the optics sheet. */
+.map-panel { grid-template-columns: 1fr 1.1fr 1fr; align-items: center; row-gap: 10px; }
+.map-panel :is(h2, .map-note) { grid-column: 1 / -1; }
+.map-panel li { margin-bottom: 8px; font-size: 10px; }
+.map-panel kbd { display: inline-block; margin-bottom: 2px; padding: 1px 6px; font: 700 10px/1.5 'Kode Mono', monospace; color: var(--accent); border: 1px solid var(--accent); border-radius: 8px; }
+.map-panel li span { display: block; color: #fff; }
+.map-panel svg { width: 100%; height: auto; fill: none; stroke: #fff; stroke-width: 1.2; }
+.map-panel svg .body, .map-panel svg .off { stroke: var(--line); }
+.map-panel svg .used { stroke: var(--accent); }
+.map-panel svg text { fill: var(--accent); stroke: none; font: 700 8px 'Kode Mono', monospace; text-anchor: middle; dominant-baseline: central; }
+.map-note { color: var(--faint); font-size: 10px; }
 .ratio #limit { color: var(--accent); margin-right: 12px; }
 #linear-limit { background: var(--accent); width: 2px; }
 
@@ -282,6 +295,7 @@ button:active { scale: .94; }
   .title h1 { font-size: 16px; margin: 0; line-height: 44px; }
   .title p, .title h2 { display: none; }
   .action { top: var(--ui); bottom: auto; right: var(--ui); padding: 0 12px; }
+  .map-open { top: var(--ui); bottom: auto; right: calc(var(--ui) + 108px); min-height: 44px; padding: 0 4px; font-size: 10px; }
   .centre { display: contents; }
   .power { position: fixed; top: 62px; left: 28px; right: 28px; width: auto; }
   .reading { font-size: 38px; }

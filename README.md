@@ -62,6 +62,8 @@ to the standard pairs.
 **Circle ratio** (under A and B) sets how many circles of a stick or a drag turn a knob once: 1:1, 1:2 (two
 circles) or 1:5 (five circles, finest). The wheel and keys are not affected.
 
+**Controller map** (bottom right; on phones, at the top) shows a picture of the gamepad and what each button does.
+
 **Gamepad menu:** **Start** jumps to the view buttons. The D-pad (or left stick) moves to any button on screen,
 including the optics panel, where left and right change a value. **A** presses, **B** closes the panel or leaves,
 and **Back** returns to the knobs. Orbiting the bench and picking screws on the model still need a mouse or finger.

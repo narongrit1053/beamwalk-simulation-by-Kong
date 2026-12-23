@@ -199,4 +199,7 @@ test('menu: moves to the nearest control that way, and never gets stuck', () => 
   assert.equal(nextBox(boxes, 3, 'up'), 1);
   assert.equal(nextBox(boxes, 2, 'left'), 4);
   assert.equal(nextBox(boxes, 4, 'left'), 3, 'nothing further left: the one before');
+  // two columns as on screen: a narrow label one row up must not win over the neighbour in the row
+  const views = [{ left: 1070, top: 165, width: 60, height: 32 }, { left: 990, top: 197, width: 100, height: 32 }, { left: 1105, top: 197, width: 120, height: 32 }];
+  assert.equal(nextBox(views, 1, 'right'), 2);
 });
